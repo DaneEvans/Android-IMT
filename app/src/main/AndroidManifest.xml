@@ -29,6 +29,18 @@
             </intent-filter>
         </activity>
 
+        <receiver
+            android:name=".meshtastic.MeshtasticOpaqueReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.geeksville.mesh.RECEIVED_OPAQUE" />
+                <action android:name="com.geeksville.mesh.RECEIVED" />
+                <action android:name="com.geeksville.mesh.RECEIVED.256" />
+                <action android:name="com.geeksville.mesh.RECEIVED_PACKET" />
+            </intent-filter>
+        </receiver>
+
     </application>
 </manifest>
 

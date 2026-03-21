@@ -8,9 +8,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -18,6 +22,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import goneepic.imt.meshtastic.MeshtasticCommunicator
 import goneepic.imt.ui.noticeboard.NoticeBoardScreen
 import goneepic.imt.ui.statusboard.StatusBoardScreen
 
@@ -27,14 +32,24 @@ sealed class Screen(val route: String, val label: String) {
 }
 
 @Composable
-fun AppNavigation() {
+fun AppNavigation(meshtasticCommunicator: MeshtasticCommunicator) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
+    val snackbarHostState = remember { SnackbarHostState() }
 
     val screens = listOf(Screen.NoticeBoard, Screen.StatusBoard)
 
+    LaunchedEffect(meshtasticCommunicator) {
+        meshtasticCommunicator.receivedPacketEvents.collect { message ->
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
     Scaffold(
+        snackbarHost = {
+            SnackbarHost(hostState = snackbarHostState)
+        },
         bottomBar = {
             NavigationBar {
                 screens.forEach { screen ->
