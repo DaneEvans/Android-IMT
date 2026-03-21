@@ -12,6 +12,7 @@ import android.util.Log
 import com.daneevans.imt.data.model.Notice
 import com.daneevans.imt.data.model.Person
 import com.daneevans.imt.data.model.Status
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,7 +22,7 @@ import javax.inject.Singleton
 
 @Singleton
 class MeshtasticServiceImpl @Inject constructor(
-    private val context: Context
+    @ApplicationContext private val context: Context
 ) : MeshtasticCommunicator {
 
     companion object {
