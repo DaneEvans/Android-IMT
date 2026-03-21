@@ -1,12 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.daneevans.imt"
+    package="goneepic.imt"
     android:versionCode="1"
     android:versionName="1.0" >
 
     <uses-sdk
         android:minSdkVersion="26"
         android:targetSdkVersion="34" />
+
+    <queries>
+        <package android:name="com.geeksville.mesh" />
+    </queries>
 
     <uses-permission
         android:name="android.permission.BLUETOOTH"
@@ -20,23 +24,23 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <permission
-        android:name="com.daneevans.imt.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        android:name="goneepic.imt.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
         android:protectionLevel="signature" />
 
-    <uses-permission android:name="com.daneevans.imt.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
+    <uses-permission android:name="goneepic.imt.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
 
     <application
-        android:name="com.daneevans.imt.IMTApplication"
+        android:name="goneepic.imt.IMTApplication"
         android:allowBackup="true"
         android:appComponentFactory="androidx.core.app.CoreComponentFactory"
         android:debuggable="true"
         android:extractNativeLibs="false"
-        android:label="Android IMT"
+        android:label="@string/app_name"
         android:supportsRtl="true"
         android:testOnly="true"
         android:theme="@style/Theme.IMT" >
         <activity
-            android:name="com.daneevans.imt.MainActivity"
+            android:name="goneepic.imt.MainActivity"
             android:exported="true"
             android:theme="@style/Theme.IMT" >
             <intent-filter>
@@ -54,7 +58,7 @@
 
         <provider
             android:name="androidx.startup.InitializationProvider"
-            android:authorities="com.daneevans.imt.androidx-startup"
+            android:authorities="goneepic.imt.androidx-startup"
             android:exported="false" >
             <meta-data
                 android:name="androidx.emoji2.text.EmojiCompatInitializer"

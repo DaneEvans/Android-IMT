@@ -1,7 +1,7 @@
-package com.daneevans.imt.domain.usecase
+package goneepic.imt.domain.usecase
 
-import com.daneevans.imt.data.model.Notice
-import com.daneevans.imt.data.repository.NoticeRepository
+import goneepic.imt.data.model.Notice
+import goneepic.imt.data.repository.NoticeRepository
 import java.util.UUID
 import javax.inject.Inject
 
@@ -19,3 +19,5 @@ class AddNoticeUseCase @Inject constructor(
         repository.addNotice(notice)
     }
 }
+
+

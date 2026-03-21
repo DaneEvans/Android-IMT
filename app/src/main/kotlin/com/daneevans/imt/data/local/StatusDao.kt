@@ -1,4 +1,4 @@
-package com.daneevans.imt.data.local
+package goneepic.imt.data.local
 
 import androidx.room.Dao
 import androidx.room.Delete
@@ -21,3 +21,5 @@ interface StatusDao {
     @Query("DELETE FROM statuses WHERE id = :id")
     suspend fun deleteStatusById(id: String)
 }
+
+

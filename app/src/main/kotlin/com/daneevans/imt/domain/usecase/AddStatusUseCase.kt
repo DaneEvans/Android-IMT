@@ -1,7 +1,7 @@
-package com.daneevans.imt.domain.usecase
+package goneepic.imt.domain.usecase
 
-import com.daneevans.imt.data.model.Status
-import com.daneevans.imt.data.repository.StatusRepository
+import goneepic.imt.data.model.Status
+import goneepic.imt.data.repository.StatusRepository
 import java.util.UUID
 import javax.inject.Inject
 
@@ -17,3 +17,5 @@ class AddStatusUseCase @Inject constructor(
         repository.addStatus(status)
     }
 }
+
+

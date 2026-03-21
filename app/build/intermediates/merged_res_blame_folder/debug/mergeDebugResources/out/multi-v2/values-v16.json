@@ -1,10 +1,10 @@
 {
     "logs": [
         {
-            "outputFile": "com.daneevans.imt.app-mergeDebugResources-58:/values-v16/values-v16.xml",
+            "outputFile": "goneepic.imt.app-mergeDebugResources-58:/values-v16/values-v16.xml",
             "map": [
                 {
-                    "source": "C:\\Users\\dane\\.gradle\\caches\\8.13\\transforms\\8bcadfc9785106c6db026090039a7bc0\\transformed\\core-1.12.0\\res\\values-v16\\values-v16.xml",
+                    "source": "C:\\Users\\dane\\.gradle\\caches\\8.13\\transforms\\a237367eaad4deeb735d593014cb4648\\transformed\\core-1.12.0\\res\\values-v16\\values-v16.xml",
                     "from": {
                         "startLines": "2",
                         "startColumns": "4",

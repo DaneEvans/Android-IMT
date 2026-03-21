@@ -1,6 +1,6 @@
-package com.daneevans.imt.domain.usecase
+package goneepic.imt.domain.usecase
 
-import com.daneevans.imt.data.repository.StatusRepository
+import goneepic.imt.data.repository.StatusRepository
 import javax.inject.Inject
 
 class RemovePersonUseCase @Inject constructor(
@@ -10,3 +10,5 @@ class RemovePersonUseCase @Inject constructor(
         repository.removePerson(personId)
     }
 }
+
+

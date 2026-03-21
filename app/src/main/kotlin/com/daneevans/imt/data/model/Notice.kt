@@ -1,4 +1,4 @@
-package com.daneevans.imt.data.model
+package goneepic.imt.data.model
 
 data class Notice(
     val id: String,
@@ -7,3 +7,5 @@ data class Notice(
     val author: String,
     val timestamp: Long
 )
+
+

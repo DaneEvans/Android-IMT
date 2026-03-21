@@ -1,7 +1,7 @@
-package com.daneevans.imt.di
+package goneepic.imt.di
 
-import com.daneevans.imt.meshtastic.MeshtasticCommunicator
-import com.daneevans.imt.meshtastic.MeshtasticServiceImpl
+import goneepic.imt.meshtastic.MeshtasticCommunicator
+import goneepic.imt.meshtastic.MeshtasticServiceImpl
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -18,3 +18,5 @@ abstract class AppModule {
         impl: MeshtasticServiceImpl
     ): MeshtasticCommunicator
 }
+
+

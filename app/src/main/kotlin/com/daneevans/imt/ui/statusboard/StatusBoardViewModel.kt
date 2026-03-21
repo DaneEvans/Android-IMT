@@ -1,14 +1,14 @@
-package com.daneevans.imt.ui.statusboard
+package goneepic.imt.ui.statusboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.daneevans.imt.data.model.Person
-import com.daneevans.imt.data.model.Status
-import com.daneevans.imt.data.repository.StatusRepository
-import com.daneevans.imt.domain.usecase.AddPersonUseCase
-import com.daneevans.imt.domain.usecase.AddStatusUseCase
-import com.daneevans.imt.domain.usecase.RemovePersonUseCase
-import com.daneevans.imt.domain.usecase.RemoveStatusUseCase
+import goneepic.imt.data.model.Person
+import goneepic.imt.data.model.Status
+import goneepic.imt.data.repository.StatusRepository
+import goneepic.imt.domain.usecase.AddPersonUseCase
+import goneepic.imt.domain.usecase.AddStatusUseCase
+import goneepic.imt.domain.usecase.RemovePersonUseCase
+import goneepic.imt.domain.usecase.RemoveStatusUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -51,3 +51,5 @@ class StatusBoardViewModel @Inject constructor(
         viewModelScope.launch { removeStatusUseCase(statusId) }
     }
 }
+
+

@@ -1,4 +1,4 @@
-package com.daneevans.imt.data.local
+package goneepic.imt.data.local
 
 import androidx.room.Dao
 import androidx.room.Delete
@@ -21,3 +21,5 @@ interface NoticeDao {
     @Query("DELETE FROM notices WHERE id = :id")
     suspend fun deleteNoticeById(id: String)
 }
+
+

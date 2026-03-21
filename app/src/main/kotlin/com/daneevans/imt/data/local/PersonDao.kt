@@ -1,4 +1,4 @@
-package com.daneevans.imt.data.local
+package goneepic.imt.data.local
 
 import androidx.room.Dao
 import androidx.room.Delete
@@ -24,3 +24,5 @@ interface PersonDao {
     @Query("UPDATE persons SET statusId = :statusId, lastUpdated = :lastUpdated WHERE id = :personId")
     suspend fun updatePersonStatus(personId: String, statusId: String?, lastUpdated: Long)
 }
+
+

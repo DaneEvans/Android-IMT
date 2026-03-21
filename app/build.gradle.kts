@@ -6,11 +6,11 @@ plugins {
 }
 
 android {
-    namespace = "com.daneevans.imt"
+    namespace = "goneepic.imt"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.daneevans.imt"
+        applicationId = "goneepic.imt"
         minSdk = 26
         targetSdk = 34
         versionCode = 1
@@ -63,3 +63,5 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
+
+

@@ -1,4 +1,4 @@
-package com.daneevans.imt.data.model
+package goneepic.imt.data.model
 
 data class Person(
     val id: String,
@@ -6,3 +6,5 @@ data class Person(
     val statusId: String? = null,
     val lastUpdated: Long
 )
+
+

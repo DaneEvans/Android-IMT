@@ -1,10 +1,10 @@
 {
     "logs": [
         {
-            "outputFile": "com.daneevans.imt.app-mergeDebugResources-58:/values-et/values-et.xml",
+            "outputFile": "goneepic.imt.app-mergeDebugResources-58:/values-et/values-et.xml",
             "map": [
                 {
-                    "source": "C:\\Users\\dane\\.gradle\\caches\\8.13\\transforms\\9d576b08abba7111f024a166e8cc4795\\transformed\\material3-release\\res\\values-et\\values-et.xml",
+                    "source": "C:\\Users\\dane\\.gradle\\caches\\8.13\\transforms\\17e45b7ef52a36beaa770471773e53db\\transformed\\material3-release\\res\\values-et\\values-et.xml",
                     "from": {
                         "startLines": "2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57",
                         "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4",
@@ -21,7 +21,24 @@
                     }
                 },
                 {
-                    "source": "C:\\Users\\dane\\.gradle\\caches\\8.13\\transforms\\04586ae40517626fff8b77ccf6830907\\transformed\\ui-release\\res\\values-et\\values-et.xml",
+                    "source": "C:\\Users\\dane\\.gradle\\caches\\8.13\\transforms\\e3da6bb75f72049e2739cf789068d8a2\\transformed\\foundation-release\\res\\values-et\\values-et.xml",
+                    "from": {
+                        "startLines": "2,3",
+                        "startColumns": "4,4",
+                        "startOffsets": "55,145",
+                        "endColumns": "89,88",
+                        "endOffsets": "140,229"
+                    },
+                    "to": {
+                        "startLines": "83,84",
+                        "startColumns": "4,4",
+                        "startOffsets": "8510,8600",
+                        "endColumns": "89,88",
+                        "endOffsets": "8595,8684"
+                    }
+                },
+                {
+                    "source": "C:\\Users\\dane\\.gradle\\caches\\8.13\\transforms\\bd30ed6f12848b2d7e3b4fc2e819d678\\transformed\\ui-release\\res\\values-et\\values-et.xml",
                     "from": {
                         "startLines": "2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18",
                         "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4",
@@ -38,7 +55,7 @@
                     }
                 },
                 {
-                    "source": "C:\\Users\\dane\\.gradle\\caches\\8.13\\transforms\\8bcadfc9785106c6db026090039a7bc0\\transformed\\core-1.12.0\\res\\values-et\\values-et.xml",
+                    "source": "C:\\Users\\dane\\.gradle\\caches\\8.13\\transforms\\a237367eaad4deeb735d593014cb4648\\transformed\\core-1.12.0\\res\\values-et\\values-et.xml",
                     "from": {
                         "startLines": "2,3,4,5,6,7,8,9",
                         "startColumns": "4,4,4,4,4,4,4,4",
@@ -52,23 +69,6 @@
                         "startOffsets": "105,200,302,400,503,609,714,8139",
                         "endColumns": "94,101,97,102,105,104,119,100",
                         "endOffsets": "195,297,395,498,604,709,829,8235"
-                    }
-                },
-                {
-                    "source": "C:\\Users\\dane\\.gradle\\caches\\8.13\\transforms\\303aed9a031b7ceb1d2f7fc36b501273\\transformed\\foundation-release\\res\\values-et\\values-et.xml",
-                    "from": {
-                        "startLines": "2,3",
-                        "startColumns": "4,4",
-                        "startOffsets": "55,145",
-                        "endColumns": "89,88",
-                        "endOffsets": "140,229"
-                    },
-                    "to": {
-                        "startLines": "83,84",
-                        "startColumns": "4,4",
-                        "startOffsets": "8510,8600",
-                        "endColumns": "89,88",
-                        "endOffsets": "8595,8684"
                     }
                 }
             ]

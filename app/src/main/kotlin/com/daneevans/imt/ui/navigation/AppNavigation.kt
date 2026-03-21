@@ -1,4 +1,4 @@
-package com.daneevans.imt.ui.navigation
+package goneepic.imt.ui.navigation
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -18,8 +18,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.daneevans.imt.ui.noticeboard.NoticeBoardScreen
-import com.daneevans.imt.ui.statusboard.StatusBoardScreen
+import goneepic.imt.ui.noticeboard.NoticeBoardScreen
+import goneepic.imt.ui.statusboard.StatusBoardScreen
 
 sealed class Screen(val route: String, val label: String) {
     object NoticeBoard : Screen("notice_board", "Notice Board")
@@ -71,3 +71,5 @@ fun AppNavigation() {
         }
     }
 }
+
+

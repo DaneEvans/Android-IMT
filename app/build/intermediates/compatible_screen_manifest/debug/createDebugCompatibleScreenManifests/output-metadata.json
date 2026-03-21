@@ -4,7 +4,7 @@
     "type": "COMPATIBLE_SCREEN_MANIFEST",
     "kind": "Directory"
   },
-  "applicationId": "com.daneevans.imt",
+  "applicationId": "goneepic.imt",
   "variantName": "debug",
   "elements": []
 }
