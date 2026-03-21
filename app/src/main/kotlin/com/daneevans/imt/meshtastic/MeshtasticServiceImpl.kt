@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.ServiceConnection
+import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import com.daneevans.imt.data.model.Notice
@@ -83,7 +84,11 @@ class MeshtasticServiceImpl @Inject constructor(
                 addAction(ACTION_RECEIVED_OPAQUE)
                 addAction(ACTION_SERVICE_CONNECTED)
             }
-            context.registerReceiver(messageReceiver, filter)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.registerReceiver(messageReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                context.registerReceiver(messageReceiver, filter)
+            }
 
             val intent = Intent().apply {
                 setClassName(MESHTASTIC_PACKAGE, "$MESHTASTIC_PACKAGE.service.MeshService")
