@@ -1,6 +1,6 @@
-package com.daneevans.imt.domain.usecase
+package goneepic.imt.domain.usecase
 
-import com.daneevans.imt.data.repository.NoticeRepository
+import goneepic.imt.data.repository.NoticeRepository
 import javax.inject.Inject
 
 class RemoveNoticeUseCase @Inject constructor(
@@ -10,3 +10,5 @@ class RemoveNoticeUseCase @Inject constructor(
         repository.removeNotice(noticeId)
     }
 }
+
+

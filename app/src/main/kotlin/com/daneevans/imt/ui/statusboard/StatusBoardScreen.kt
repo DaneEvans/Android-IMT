@@ -1,4 +1,4 @@
-package com.daneevans.imt.ui.statusboard
+package goneepic.imt.ui.statusboard
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,8 +45,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.daneevans.imt.data.model.Person
-import com.daneevans.imt.data.model.Status
+import goneepic.imt.data.model.Person
+import goneepic.imt.data.model.Status
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -281,3 +281,5 @@ private fun parseColor(hex: String): Color {
         Color(0xFF607D8B)
     }
 }
+
+

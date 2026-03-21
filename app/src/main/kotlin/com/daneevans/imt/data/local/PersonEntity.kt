@@ -1,8 +1,8 @@
-package com.daneevans.imt.data.local
+package goneepic.imt.data.local
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import com.daneevans.imt.data.model.Person
+import goneepic.imt.data.model.Person
 
 @Entity(tableName = "persons")
 data class PersonEntity(
@@ -22,3 +22,5 @@ data class PersonEntity(
         )
     }
 }
+
+

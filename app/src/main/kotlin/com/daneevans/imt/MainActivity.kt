@@ -1,4 +1,4 @@
-package com.daneevans.imt
+package goneepic.imt
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -7,9 +7,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
-import com.daneevans.imt.meshtastic.MeshtasticCommunicator
-import com.daneevans.imt.ui.navigation.AppNavigation
-import com.daneevans.imt.ui.theme.IMTTheme
+import goneepic.imt.meshtastic.MeshtasticCommunicator
+import goneepic.imt.ui.navigation.AppNavigation
+import goneepic.imt.ui.theme.IMTTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -27,7 +27,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    AppNavigation()
+                    AppNavigation(meshtasticCommunicator)
                 }
             }
         }
@@ -43,3 +43,5 @@ class MainActivity : ComponentActivity() {
         meshtasticCommunicator.disconnect()
     }
 }
+
+

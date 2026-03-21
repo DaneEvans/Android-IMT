@@ -1,4 +1,4 @@
-package com.daneevans.imt.ui.theme
+package goneepic.imt.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
@@ -29,3 +29,5 @@ val Typography = Typography(
         letterSpacing = 0.5.sp
     )
 )
+
+

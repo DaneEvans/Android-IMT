@@ -1,13 +1,13 @@
-package com.daneevans.imt.ui.noticeboard
+package goneepic.imt.ui.noticeboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.daneevans.imt.data.model.Notice
-import com.daneevans.imt.data.repository.NoticeRepository
-import com.daneevans.imt.domain.usecase.AddNoticeUseCase
-import com.daneevans.imt.domain.usecase.RemoveNoticeUseCase
-import com.daneevans.imt.meshtastic.ConnectionState
-import com.daneevans.imt.meshtastic.MeshtasticCommunicator
+import goneepic.imt.data.model.Notice
+import goneepic.imt.data.repository.NoticeRepository
+import goneepic.imt.domain.usecase.AddNoticeUseCase
+import goneepic.imt.domain.usecase.RemoveNoticeUseCase
+import goneepic.imt.meshtastic.ConnectionState
+import goneepic.imt.meshtastic.MeshtasticCommunicator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -40,3 +40,5 @@ class NoticeBoardViewModel @Inject constructor(
         }
     }
 }
+
+

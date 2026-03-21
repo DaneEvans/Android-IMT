@@ -1,11 +1,11 @@
-package com.daneevans.imt.di
+package goneepic.imt.di
 
 import android.content.Context
 import androidx.room.Room
-import com.daneevans.imt.data.local.IMTDatabase
-import com.daneevans.imt.data.local.NoticeDao
-import com.daneevans.imt.data.local.PersonDao
-import com.daneevans.imt.data.local.StatusDao
+import goneepic.imt.data.local.IMTDatabase
+import goneepic.imt.data.local.NoticeDao
+import goneepic.imt.data.local.PersonDao
+import goneepic.imt.data.local.StatusDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -33,3 +33,5 @@ object DatabaseModule {
     @Provides
     fun provideStatusDao(db: IMTDatabase): StatusDao = db.statusDao()
 }
+
+

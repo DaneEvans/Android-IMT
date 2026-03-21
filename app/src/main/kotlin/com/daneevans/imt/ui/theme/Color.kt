@@ -1,4 +1,4 @@
-package com.daneevans.imt.ui.theme
+package goneepic.imt.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
@@ -14,3 +14,5 @@ val StatusAvailable = Color(0xFF4CAF50)
 val StatusBusy = Color(0xFFFFC107)
 val StatusDeployed = Color(0xFF2196F3)
 val StatusMissing = Color(0xFFF44336)
+
+

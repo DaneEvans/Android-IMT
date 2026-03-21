@@ -1,4 +1,4 @@
-package com.daneevans.imt.ui.theme
+package goneepic.imt.ui.theme
 
 import android.app.Activity
 import android.os.Build
@@ -56,3 +56,5 @@ fun IMTTheme(
         content = content
     )
 }
+
+

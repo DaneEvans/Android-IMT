@@ -1,8 +1,8 @@
-package com.daneevans.imt.data.local
+package goneepic.imt.data.local
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import com.daneevans.imt.data.model.Notice
+import goneepic.imt.data.model.Notice
 
 @Entity(tableName = "notices")
 data class NoticeEntity(
@@ -24,3 +24,5 @@ data class NoticeEntity(
         )
     }
 }
+
+

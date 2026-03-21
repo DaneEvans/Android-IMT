@@ -1,8 +1,8 @@
-package com.daneevans.imt.data.local
+package goneepic.imt.data.local
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import com.daneevans.imt.data.model.Status
+import goneepic.imt.data.model.Status
 
 @Entity(tableName = "statuses")
 data class StatusEntity(
@@ -20,3 +20,5 @@ data class StatusEntity(
         )
     }
 }
+
+

@@ -1,4 +1,4 @@
-package com.daneevans.imt.ui.noticeboard
+package goneepic.imt.ui.noticeboard
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,8 +42,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.daneevans.imt.data.model.Notice
-import com.daneevans.imt.meshtastic.ConnectionState
+import goneepic.imt.data.model.Notice
+import goneepic.imt.meshtastic.ConnectionState
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -209,3 +209,5 @@ fun AddNoticeDialog(
         }
     )
 }
+
+

@@ -1,9 +1,9 @@
-package com.daneevans.imt.data.repository
+package goneepic.imt.data.repository
 
-import com.daneevans.imt.data.local.NoticeDao
-import com.daneevans.imt.data.local.NoticeEntity
-import com.daneevans.imt.data.model.Notice
-import com.daneevans.imt.meshtastic.MeshtasticCommunicator
+import goneepic.imt.data.local.NoticeDao
+import goneepic.imt.data.local.NoticeEntity
+import goneepic.imt.data.model.Notice
+import goneepic.imt.meshtastic.MeshtasticCommunicator
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -30,3 +30,5 @@ class NoticeRepository @Inject constructor(
         noticeDao.insertNotice(NoticeEntity.fromDomain(notice))
     }
 }
+
+

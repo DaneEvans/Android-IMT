@@ -1,4 +1,4 @@
-package com.daneevans.imt.data.local
+package goneepic.imt.data.local
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
@@ -13,3 +13,5 @@ abstract class IMTDatabase : RoomDatabase() {
     abstract fun personDao(): PersonDao
     abstract fun statusDao(): StatusDao
 }
+
+
