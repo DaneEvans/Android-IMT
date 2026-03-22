@@ -20,6 +20,8 @@ class ConversationsViewModel @Inject constructor(
     val messages: StateFlow<List<ConversationMessage>> = _messages.asStateFlow()
     val availableChannels: StateFlow<List<Int>> = meshtasticCommunicator.availableChannels
     val channelDisplayNames: StateFlow<Map<Int, String>> = meshtasticCommunicator.channelDisplayNames
+    val primaryChannelName: StateFlow<String?> = meshtasticCommunicator.primaryChannelName
+    val loraPresetName: StateFlow<String?> = meshtasticCommunicator.loraPresetName
 
     init {
         viewModelScope.launch {

@@ -46,6 +46,8 @@ fun ConversationsScreen(
     val channels by viewModel.availableChannels.collectAsState()
     val safeChannels = remember(channels) { if (channels.isEmpty()) listOf(0) else channels }
     val channelDisplayNames by viewModel.channelDisplayNames.collectAsState()
+    val primaryChannelName by viewModel.primaryChannelName.collectAsState()
+    val loraPresetName by viewModel.loraPresetName.collectAsState()
     var selectedChannel by rememberSaveable { mutableStateOf(0) }
     if (selectedChannel !in safeChannels) {
         selectedChannel = safeChannels.first()
@@ -61,10 +63,17 @@ fun ConversationsScreen(
                 TopAppBar(
                     title = { Text("Conversations") }
                 )
+                val primaryLabel = primaryChannelName?.takeIf { it.isNotBlank() } ?: loraPresetName ?: "Preset"
+                val presetLabel = loraPresetName ?: "Unknown"
+                Text(
+                    text = "Primary: $primaryLabel   Preset: $presetLabel",
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+                )
                 ScrollableTabRow(selectedTabIndex = safeChannels.indexOf(selectedChannel).coerceAtLeast(0)) {
                     safeChannels.forEach { channel ->
                         val channelLabel = channelDisplayNames[channel]?.takeIf { it.isNotBlank() }
-                            ?: "Channel $channel"
+                            ?: loraPresetName ?: "Channel $channel"
                         Tab(
                             selected = selectedChannel == channel,
                             onClick = { selectedChannel = channel },
@@ -72,11 +81,6 @@ fun ConversationsScreen(
                         )
                     }
                 }
-                Text(
-                    text = "Channels are discovered from live mesh traffic.",
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-                )
             }
         },
         bottomBar = {

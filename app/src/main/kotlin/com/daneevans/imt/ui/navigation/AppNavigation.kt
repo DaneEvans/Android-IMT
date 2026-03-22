@@ -1,5 +1,7 @@
 package goneepic.imt.ui.navigation
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Chat
@@ -16,7 +18,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -49,46 +54,53 @@ fun AppNavigation(meshtasticCommunicator: MeshtasticCommunicator) {
         }
     }
 
-    Scaffold(
-        snackbarHost = {
-            SnackbarHost(hostState = snackbarHostState)
-        },
-        bottomBar = {
-            NavigationBar {
-                screens.forEach { screen ->
-                    NavigationBarItem(
-                        icon = {
-                            when (screen) {
-                                is Screen.NoticeBoard -> Icon(Icons.Filled.Notifications, contentDescription = screen.label)
-                                is Screen.StatusBoard -> Icon(Icons.Filled.People, contentDescription = screen.label)
-                                is Screen.Conversations -> Icon(Icons.Filled.Chat, contentDescription = screen.label)
-                            }
-                        },
-                        label = { Text(screen.label) },
-                        selected = currentDestination?.hierarchy?.any { it.route == screen.route } == true,
-                        onClick = {
-                            navController.navigate(screen.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            bottomBar = {
+                NavigationBar {
+                    screens.forEach { screen ->
+                        NavigationBarItem(
+                            icon = {
+                                when (screen) {
+                                    is Screen.NoticeBoard -> Icon(Icons.Filled.Notifications, contentDescription = screen.label)
+                                    is Screen.StatusBoard -> Icon(Icons.Filled.People, contentDescription = screen.label)
+                                    is Screen.Conversations -> Icon(Icons.Filled.Chat, contentDescription = screen.label)
                                 }
-                                launchSingleTop = true
-                                restoreState = true
+                            },
+                            label = { Text(screen.label) },
+                            selected = currentDestination?.hierarchy?.any { it.route == screen.route } == true,
+                            onClick = {
+                                navController.navigate(screen.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
                             }
-                        }
-                    )
+                        )
+                    }
                 }
             }
+        ) { innerPadding ->
+            NavHost(
+                navController = navController,
+                startDestination = Screen.NoticeBoard.route,
+                modifier = Modifier.padding(innerPadding)
+            ) {
+                composable(Screen.NoticeBoard.route) { NoticeBoardScreen() }
+                composable(Screen.StatusBoard.route) { StatusBoardScreen() }
+                composable(Screen.Conversations.route) { ConversationsScreen() }
+            }
         }
-    ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = Screen.NoticeBoard.route,
-            modifier = Modifier.padding(innerPadding)
-        ) {
-            composable(Screen.NoticeBoard.route) { NoticeBoardScreen() }
-            composable(Screen.StatusBoard.route) { StatusBoardScreen() }
-            composable(Screen.Conversations.route) { ConversationsScreen() }
-        }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 8.dp)
+        )
     }
 }
 

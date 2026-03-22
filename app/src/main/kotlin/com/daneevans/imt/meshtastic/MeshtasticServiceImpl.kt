@@ -24,7 +24,9 @@ import goneepic.imt.data.model.Status
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -68,6 +70,8 @@ class MeshtasticServiceImpl @Inject constructor(
         private const val APP_PORTNUM = 256
         private const val TEXT_MESSAGE_PORTNUM = 1
         private const val MAX_PAYLOAD_SIZE = 231
+        private const val CHANNEL_SET_RETRY_MS = 3000L
+        private const val CHANNEL_SET_MAX_ATTEMPTS = 20
     }
 
     private val _connectionState = MutableStateFlow(ConnectionState.DISCONNECTED)
@@ -80,13 +84,23 @@ class MeshtasticServiceImpl @Inject constructor(
     override val availableChannels: StateFlow<List<Int>> = _availableChannels.asStateFlow()
     private val _channelDisplayNames = MutableStateFlow<Map<Int, String>>(emptyMap())
     override val channelDisplayNames: StateFlow<Map<Int, String>> = _channelDisplayNames.asStateFlow()
+    private val _primaryChannelName = MutableStateFlow<String?>(null)
+    override val primaryChannelName: StateFlow<String?> = _primaryChannelName.asStateFlow()
+    private val _loraPresetName = MutableStateFlow<String?>(null)
+    override val loraPresetName: StateFlow<String?> = _loraPresetName.asStateFlow()
 
     private var meshServiceBinder: IBinder? = null
     private var meshServiceProxy: Any? = null
     private var serviceBound = false
     private var meshLinked = false
+    private var channelSetLoaded = false
+    private var channelSetRequestInFlight = false
+    private var channelSetNextRetryAtMs = 0L
+    private var channelSetRequestCount = 0
+    private var channelSetRetryJob: Job? = null
     private val recentConversationSignatures = LinkedHashMap<String, Long>()
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val channelSetLock = Any()
 
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
@@ -95,6 +109,8 @@ class MeshtasticServiceImpl @Inject constructor(
             serviceBound = true
             Log.d(TAG, "Meshtastic service connected (binder=${meshServiceBinder != null}, proxy=${meshServiceProxy != null})")
             subscribeReceiverIfAvailable()
+            requestChannelSetIfAvailable("serviceConnected")
+            ensureChannelSetRetryLoop("serviceConnected")
             refreshConnectionState()
         }
 
@@ -104,6 +120,13 @@ class MeshtasticServiceImpl @Inject constructor(
             meshServiceProxy = null
             serviceBound = false
             meshLinked = false
+            channelSetLoaded = false
+            channelSetRequestInFlight = false
+            channelSetNextRetryAtMs = 0L
+            channelSetRetryJob?.cancel()
+            channelSetRetryJob = null
+            _primaryChannelName.value = null
+            _loraPresetName.value = null
             refreshConnectionState()
         }
     }
@@ -115,6 +138,7 @@ class MeshtasticServiceImpl @Inject constructor(
                 ACTION_RECEIVED,
                 ACTION_RECEIVED_PACKET,
                 ACTION_RECEIVED_OPAQUE_PROXY -> {
+                    requestChannelSetIfAvailable("rx:${intent.action}")
                     ingestChannelMetadata(intent)
                     if (serviceBound && !meshLinked) {
                         meshLinked = true
@@ -141,6 +165,8 @@ class MeshtasticServiceImpl @Inject constructor(
                     subscribeReceiverIfAvailable()
                     serviceBound = true
                     ingestChannelMetadata(intent)
+                    requestChannelSetIfAvailable("broadcastServiceConnected")
+                    ensureChannelSetRetryLoop("broadcastServiceConnected")
                     refreshConnectionState()
                 }
                 ACTION_MESH_CONNECTED -> {
@@ -151,12 +177,21 @@ class MeshtasticServiceImpl @Inject constructor(
                     meshLinked = connected
                     if (connected) {
                         serviceBound = true
+                        requestChannelSetIfAvailable("broadcastMeshConnected")
+                        ensureChannelSetRetryLoop("broadcastMeshConnected")
                     }
                     refreshConnectionState()
                 }
                 ACTION_MESH_DISCONNECTED -> {
                     Log.d(TAG, "Mesh disconnected broadcast received")
                     meshLinked = false
+                    channelSetLoaded = false
+                    channelSetRequestInFlight = false
+                    channelSetNextRetryAtMs = 0L
+                    channelSetRetryJob?.cancel()
+                    channelSetRetryJob = null
+                    _primaryChannelName.value = null
+                    _loraPresetName.value = null
                     refreshConnectionState()
                 }
             }
@@ -373,8 +408,16 @@ class MeshtasticServiceImpl @Inject constructor(
         _connectionState.value = ConnectionState.CONNECTING
         serviceBound = false
         meshLinked = false
+        channelSetLoaded = false
+        channelSetRequestInFlight = false
+        channelSetNextRetryAtMs = 0L
+        channelSetRequestCount = 0
+        channelSetRetryJob?.cancel()
+        channelSetRetryJob = null
         _availableChannels.value = emptyList()
         _channelDisplayNames.value = emptyMap()
+        _primaryChannelName.value = null
+        _loraPresetName.value = null
         try {
             // On Android 11+, package visibility can hide external apps unless queried in manifest.
             val meshtasticInstalled = try {
@@ -433,6 +476,8 @@ class MeshtasticServiceImpl @Inject constructor(
     }
 
     override fun disconnect() {
+        channelSetRetryJob?.cancel()
+        channelSetRetryJob = null
         try {
             context.unregisterReceiver(messageReceiver)
         } catch (e: Exception) {
@@ -447,7 +492,32 @@ class MeshtasticServiceImpl @Inject constructor(
         meshServiceProxy = null
         serviceBound = false
         meshLinked = false
+        channelSetLoaded = false
+        channelSetRequestInFlight = false
+        channelSetNextRetryAtMs = 0L
+        channelSetRequestCount = 0
+        _primaryChannelName.value = null
+        _loraPresetName.value = null
         refreshConnectionState()
+    }
+
+    private fun ensureChannelSetRetryLoop(trigger: String) {
+        if (channelSetLoaded) return
+        if (channelSetRetryJob?.isActive == true) return
+
+        channelSetRetryJob = ioScope.launch {
+            Log.d(TAG, "Starting getChannelSet retry loop trigger=$trigger")
+            while (serviceBound && !channelSetLoaded && channelSetRequestCount < CHANNEL_SET_MAX_ATTEMPTS) {
+                requestChannelSetIfAvailable("timer")
+                if (channelSetLoaded) break
+                delay(CHANNEL_SET_RETRY_MS)
+            }
+            if (channelSetLoaded) {
+                Log.d(TAG, "Stopping getChannelSet retry loop reason=loaded attempts=$channelSetRequestCount")
+            } else {
+                Log.d(TAG, "Stopping getChannelSet retry loop reason=exhaustedOrDisconnected attempts=$channelSetRequestCount")
+            }
+        }
     }
 
     override fun sendNotice(notice: Notice) {
@@ -645,6 +715,10 @@ class MeshtasticServiceImpl @Inject constructor(
     }
 
     private fun emitPacketEvent(intent: Intent, portNum: Int, payloadSize: Int) {
+        if (portNum != APP_PORTNUM) {
+            Log.d(TAG, "RX event suppressed for non-app port=$portNum")
+            return
+        }
         val sourceAction = intent.getStringExtra("sourceAction") ?: intent.action.orEmpty()
         val message = if (payloadSize > 0) {
             "Packet received on port $portNum ($payloadSize bytes)"
@@ -794,6 +868,227 @@ class MeshtasticServiceImpl @Inject constructor(
                 _channelDisplayNames.value = names + (channelIndex to cleanName)
                 Log.d(TAG, "Observed channel name index=$channelIndex name=$cleanName names=${_channelDisplayNames.value}")
             }
+        }
+    }
+
+    private fun requestChannelSetIfAvailable(trigger: String) {
+        if (channelSetLoaded) return
+        val proxy = meshServiceProxy ?: return
+
+        val now = System.currentTimeMillis()
+        val attemptNumber = synchronized(channelSetLock) {
+            if (channelSetLoaded) return
+            if (channelSetRequestInFlight) return
+            if (now < channelSetNextRetryAtMs) return
+            channelSetRequestInFlight = true
+            channelSetRequestCount += 1
+            channelSetRequestCount
+        }
+
+        ioScope.launch {
+            try {
+                val getChannelSetMethod = proxy.javaClass.methods.firstOrNull {
+                    it.name == "getChannelSet" && it.parameterCount == 0
+                }
+
+                if (getChannelSetMethod == null) {
+                    Log.d(TAG, "getChannelSet not available on IMeshService proxy")
+                    return@launch
+                }
+
+                Log.d(TAG, "Requesting getChannelSet trigger=$trigger attempt=$attemptNumber")
+                val channelSetBytes = getChannelSetMethod.invoke(proxy) as? ByteArray
+                if (channelSetBytes == null || channelSetBytes.isEmpty()) {
+                    synchronized(channelSetLock) {
+                        channelSetNextRetryAtMs = System.currentTimeMillis() + CHANNEL_SET_RETRY_MS
+                    }
+                    Log.d(TAG, "getChannelSet returned no channel data trigger=$trigger retryInMs=$CHANNEL_SET_RETRY_MS")
+                    return@launch
+                }
+
+                if (seedChannelsFromChannelSet(channelSetBytes)) {
+                    synchronized(channelSetLock) {
+                        channelSetLoaded = true
+                        channelSetNextRetryAtMs = Long.MAX_VALUE
+                    }
+                    Log.d(
+                        TAG,
+                        "Loaded channel set from radio bytes=${channelSetBytes.size} channels=${_availableChannels.value} names=${_channelDisplayNames.value}"
+                    )
+                } else {
+                    synchronized(channelSetLock) {
+                        channelSetNextRetryAtMs = System.currentTimeMillis() + CHANNEL_SET_RETRY_MS
+                    }
+                    Log.w(
+                        TAG,
+                        "Channel set decode produced no channels bytes=${channelSetBytes.size} trigger=$trigger retryInMs=$CHANNEL_SET_RETRY_MS"
+                    )
+                }
+            } catch (e: Exception) {
+                synchronized(channelSetLock) {
+                    channelSetNextRetryAtMs = System.currentTimeMillis() + CHANNEL_SET_RETRY_MS
+                }
+                Log.w(TAG, "getChannelSet failed trigger=$trigger", e)
+            } finally {
+                synchronized(channelSetLock) {
+                    channelSetRequestInFlight = false
+                }
+            }
+        }
+    }
+
+    private fun seedChannelsFromChannelSet(channelSetBytes: ByteArray): Boolean {
+        val metadata = parseChannelSetMetadata(channelSetBytes)
+        if (metadata.channelNames.isEmpty()) return false
+
+        metadata.channelNames.forEachIndexed { index, channelName ->
+            observeChannel(index, channelName)
+        }
+        _primaryChannelName.value = metadata.channelNames.firstOrNull()
+        _loraPresetName.value = metadata.loraPreset
+        return true
+    }
+
+    private data class ChannelSetMetadata(
+        val channelNames: List<String>,
+        val loraPreset: String?
+    )
+
+    private fun parseChannelSetMetadata(bytes: ByteArray): ChannelSetMetadata {
+        val channelNames = mutableListOf<String>()
+        var loraPreset: String? = null
+        var offset = 0
+
+        while (offset < bytes.size) {
+            val tagRead = readProtoVarint(bytes, offset) ?: break
+            val tag = tagRead.first.toInt()
+            offset = tagRead.second
+
+            val fieldNumber = tag ushr 3
+            val wireType = tag and 0x07
+
+            if (fieldNumber == 1 && wireType == 2) {
+                val lengthRead = readProtoVarint(bytes, offset) ?: break
+                val messageLength = lengthRead.first.toInt()
+                val messageStart = lengthRead.second
+                val messageEnd = messageStart + messageLength
+                if (messageLength < 0 || messageEnd > bytes.size) break
+
+                channelNames += parseChannelSettingsName(bytes, messageStart, messageEnd)
+                offset = messageEnd
+            } else if (fieldNumber == 2 && wireType == 2) {
+                val lengthRead = readProtoVarint(bytes, offset) ?: break
+                val messageLength = lengthRead.first.toInt()
+                val messageStart = lengthRead.second
+                val messageEnd = messageStart + messageLength
+                if (messageLength < 0 || messageEnd > bytes.size) break
+
+                loraPreset = parseLoraPresetName(bytes, messageStart, messageEnd)
+                offset = messageEnd
+            } else {
+                offset = skipProtoField(bytes, offset, wireType) ?: break
+            }
+        }
+
+        // If no lora_config submessage at all, proto3 default applies (0 = LONG_FAST)
+        return ChannelSetMetadata(channelNames = channelNames, loraPreset = loraPreset ?: mapLoraPreset(0))
+    }
+
+    private fun parseChannelSettingsName(bytes: ByteArray, start: Int, end: Int): String {
+        var offset = start
+
+        while (offset < end) {
+            val tagRead = readProtoVarint(bytes, offset) ?: break
+            val tag = tagRead.first.toInt()
+            offset = tagRead.second
+
+            val fieldNumber = tag ushr 3
+            val wireType = tag and 0x07
+
+            if (fieldNumber == 3 && wireType == 2) {
+                val lengthRead = readProtoVarint(bytes, offset) ?: break
+                val nameLength = lengthRead.first.toInt()
+                val nameStart = lengthRead.second
+                val nameEnd = nameStart + nameLength
+                if (nameLength < 0 || nameEnd > end) break
+                return bytes.copyOfRange(nameStart, nameEnd).toString(Charsets.UTF_8)
+            }
+
+            offset = skipProtoField(bytes, offset, wireType) ?: break
+        }
+
+        return ""
+    }
+
+    private fun parseLoraPresetName(bytes: ByteArray, start: Int, end: Int): String? {
+        var offset = start
+
+        while (offset < end) {
+            val tagRead = readProtoVarint(bytes, offset) ?: break
+            val tag = tagRead.first.toInt()
+            offset = tagRead.second
+
+            val fieldNumber = tag ushr 3
+            val wireType = tag and 0x07
+
+            if (fieldNumber == 2 && wireType == 0) {
+                val valueRead = readProtoVarint(bytes, offset) ?: break
+                val presetValue = valueRead.first.toInt()
+                return mapLoraPreset(presetValue)
+            }
+
+            offset = skipProtoField(bytes, offset, wireType) ?: break
+        }
+
+        // modem_preset absent means proto3 default (0 = LONG_FAST)
+        return mapLoraPreset(0)
+    }
+
+    private fun mapLoraPreset(value: Int): String {
+        return when (value) {
+            0 -> "LONG_FAST"
+            1 -> "LONG_SLOW"
+            2 -> "VERY_LONG_SLOW"
+            3 -> "MEDIUM_SLOW"
+            4 -> "MEDIUM_FAST"
+            5 -> "SHORT_SLOW"
+            6 -> "SHORT_FAST"
+            7 -> "LONG_MODERATE"
+            8 -> "SHORT_TURBO"
+            else -> "UNKNOWN($value)"
+        }
+    }
+
+    private fun readProtoVarint(bytes: ByteArray, start: Int): Pair<Long, Int>? {
+        var result = 0L
+        var shift = 0
+        var offset = start
+
+        while (offset < bytes.size && shift < 64) {
+            val current = bytes[offset].toInt() and 0xFF
+            result = result or ((current and 0x7F).toLong() shl shift)
+            offset += 1
+            if ((current and 0x80) == 0) {
+                return result to offset
+            }
+            shift += 7
+        }
+
+        return null
+    }
+
+    private fun skipProtoField(bytes: ByteArray, start: Int, wireType: Int): Int? {
+        return when (wireType) {
+            0 -> readProtoVarint(bytes, start)?.second
+            1 -> (start + 8).takeIf { it <= bytes.size }
+            2 -> {
+                val lengthRead = readProtoVarint(bytes, start) ?: return null
+                val length = lengthRead.first.toInt()
+                val end = lengthRead.second + length
+                end.takeIf { length >= 0 && it <= bytes.size }
+            }
+            5 -> (start + 4).takeIf { it <= bytes.size }
+            else -> null
         }
     }
 
