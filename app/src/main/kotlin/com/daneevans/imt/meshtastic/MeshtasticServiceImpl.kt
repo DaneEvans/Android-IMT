@@ -60,7 +60,8 @@ class MeshtasticServiceImpl @Inject constructor(
         private const val EXTRA_PAYLOAD = "com.geeksville.mesh.Payload"
         private const val EXTRA_PORTNUM = "com.geeksville.mesh.PortNum"
         private const val EXTRA_SENDER_ID = "goneepic.imt.SenderId"
-        private const val IMT_CHANNEL = "IMT"
+        private const val EXTRA_CHANNEL_INDEX = "goneepic.imt.ChannelIndex"
+        private const val EXTRA_CHANNEL_NAME = "goneepic.imt.ChannelName"
         private const val MSG_TYPE_NOTICE = "NOTICE"
         private const val MSG_TYPE_STATUS = "STATUS"
         private const val MSG_TYPE_SETUP_CHANGE = "SETUP_CHANGE"
@@ -73,25 +74,37 @@ class MeshtasticServiceImpl @Inject constructor(
     override val connectionState: StateFlow<ConnectionState> = _connectionState.asStateFlow()
     private val _receivedPacketEvents = MutableSharedFlow<String>(extraBufferCapacity = 8)
     override val receivedPacketEvents: SharedFlow<String> = _receivedPacketEvents.asSharedFlow()
+    private val _conversationMessages = MutableSharedFlow<ConversationMessage>(extraBufferCapacity = 64)
+    override val conversationMessages: SharedFlow<ConversationMessage> = _conversationMessages.asSharedFlow()
+    private val _availableChannels = MutableStateFlow<List<Int>>(emptyList())
+    override val availableChannels: StateFlow<List<Int>> = _availableChannels.asStateFlow()
+    private val _channelDisplayNames = MutableStateFlow<Map<Int, String>>(emptyMap())
+    override val channelDisplayNames: StateFlow<Map<Int, String>> = _channelDisplayNames.asStateFlow()
 
     private var meshServiceBinder: IBinder? = null
     private var meshServiceProxy: Any? = null
+    private var serviceBound = false
+    private var meshLinked = false
+    private val recentConversationSignatures = LinkedHashMap<String, Long>()
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             meshServiceBinder = service
             meshServiceProxy = createMeshServiceProxy(service)
+            serviceBound = true
             Log.d(TAG, "Meshtastic service connected (binder=${meshServiceBinder != null}, proxy=${meshServiceProxy != null})")
             subscribeReceiverIfAvailable()
-            _connectionState.value = ConnectionState.CONNECTED
+            refreshConnectionState()
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
             Log.d(TAG, "Meshtastic service disconnected")
             meshServiceBinder = null
             meshServiceProxy = null
-            _connectionState.value = ConnectionState.DISCONNECTED
+            serviceBound = false
+            meshLinked = false
+            refreshConnectionState()
         }
     }
 
@@ -102,6 +115,11 @@ class MeshtasticServiceImpl @Inject constructor(
                 ACTION_RECEIVED,
                 ACTION_RECEIVED_PACKET,
                 ACTION_RECEIVED_OPAQUE_PROXY -> {
+                    ingestChannelMetadata(intent)
+                    if (serviceBound && !meshLinked) {
+                        meshLinked = true
+                        refreshConnectionState()
+                    }
                     val portNum = extractPortNum(intent)
                     val payloadSize = try {
                         extractPayload(intent)?.size ?: 0
@@ -121,17 +139,25 @@ class MeshtasticServiceImpl @Inject constructor(
                 ACTION_SERVICE_CONNECTED -> {
                     Log.d(TAG, "Service connected broadcast received")
                     subscribeReceiverIfAvailable()
-                    _connectionState.value = ConnectionState.CONNECTED
+                    serviceBound = true
+                    ingestChannelMetadata(intent)
+                    refreshConnectionState()
                 }
                 ACTION_MESH_CONNECTED -> {
-                    val state = intent.getStringExtra(EXTRA_CONNECTED)
-                    Log.d(TAG, "Mesh connected broadcast state=$state")
+                    val connected = parseMeshConnected(intent) ?: true
+                    Log.d(TAG, "Mesh connected broadcast connected=$connected")
                     subscribeReceiverIfAvailable()
-                    _connectionState.value = ConnectionState.CONNECTED
+                    ingestChannelMetadata(intent)
+                    meshLinked = connected
+                    if (connected) {
+                        serviceBound = true
+                    }
+                    refreshConnectionState()
                 }
                 ACTION_MESH_DISCONNECTED -> {
                     Log.d(TAG, "Mesh disconnected broadcast received")
-                    _connectionState.value = ConnectionState.DISCONNECTED
+                    meshLinked = false
+                    refreshConnectionState()
                 }
             }
         }
@@ -149,15 +175,44 @@ class MeshtasticServiceImpl @Inject constructor(
                 Log.w(TAG, "RX skipped - missing payload for action=${intent.action} keys=$extras")
                 return
             }
+
+            val portNum = extractPortNum(intent)
+
             val payloadText = String(payloadBytes, Charsets.UTF_8)
+            val channelIndex = extractChannelIndex(intent)
+            val channelName = extractChannelName(intent)
+            Log.d(
+                TAG,
+                "RX channel decode action=${intent.action} channelIndex=$channelIndex channelName=${channelName ?: "<none>"}"
+            )
+            observeChannel(channelIndex, channelName)
+            if (portNum == TEXT_MESSAGE_PORTNUM && !payloadText.trimStart().startsWith("{")) {
+                val senderId = extractSenderId(intent)
+                if (isDuplicateConversationRx(senderId, channelIndex, payloadText)) {
+                    Log.d(TAG, "RX TEXT duplicate suppressed sender=${senderId ?: "<unknown>"} channel=$channelIndex payload=$payloadText")
+                    return
+                }
+                _conversationMessages.tryEmit(
+                    ConversationMessage(
+                        id = "rx-${System.currentTimeMillis()}-${Random.nextInt(1, Int.MAX_VALUE)}",
+                        text = payloadText,
+                        channelIndex = channelIndex,
+                        senderId = senderId,
+                        direction = ConversationDirection.RECEIVED,
+                        timestamp = System.currentTimeMillis()
+                    )
+                )
+                Log.d(TAG, "RX TEXT port=$portNum channel=$channelIndex payload=$payloadText")
+                return
+            }
+
             if (!payloadText.trimStart().startsWith("{")) {
-                Log.d(TAG, "RX TEXT port=${extractPortNum(intent)} payload=$payloadText")
+                Log.d(TAG, "RX non-text/non-json packet ignored port=$portNum bytes=${payloadBytes.size}")
                 return
             }
 
             val json = JSONObject(payloadText)
             val type = json.optString("type")
-            val portNum = extractPortNum(intent)
             when {
                 type == MSG_TYPE_NOTICE -> {
                     Log.d(TAG, "RX NOTICE port=$portNum payload=$json")
@@ -316,6 +371,10 @@ class MeshtasticServiceImpl @Inject constructor(
 
     override fun connect() {
         _connectionState.value = ConnectionState.CONNECTING
+        serviceBound = false
+        meshLinked = false
+        _availableChannels.value = emptyList()
+        _channelDisplayNames.value = emptyMap()
         try {
             // On Android 11+, package visibility can hide external apps unless queried in manifest.
             val meshtasticInstalled = try {
@@ -386,11 +445,13 @@ class MeshtasticServiceImpl @Inject constructor(
         }
         meshServiceBinder = null
         meshServiceProxy = null
-        _connectionState.value = ConnectionState.DISCONNECTED
+        serviceBound = false
+        meshLinked = false
+        refreshConnectionState()
     }
 
     override fun sendNotice(notice: Notice) {
-        if (_connectionState.value != ConnectionState.CONNECTED) {
+        if (!canTransmit()) {
             Log.w(TAG, "Not connected - cannot send notice")
             return
         }
@@ -404,17 +465,13 @@ class MeshtasticServiceImpl @Inject constructor(
                 put("timestamp", notice.timestamp)
             }
             sendPayload(json.toString().toByteArray(Charsets.UTF_8), APP_PORTNUM)
-
-            val noticeText = "IMT NOTICE: ${notice.title} - ${notice.body}"
-            sendPayload(noticeText.toByteArray(Charsets.UTF_8), TEXT_MESSAGE_PORTNUM, 0)
-            Log.d(TAG, "Sent notice text message on channel 0: $noticeText")
         } catch (e: Exception) {
             Log.e(TAG, "Error sending notice", e)
         }
     }
 
     override fun sendStatusUpdate(person: Person, status: Status) {
-        if (_connectionState.value != ConnectionState.CONNECTED) {
+        if (!canTransmit()) {
             Log.w(TAG, "Not connected - cannot send status update")
             return
         }
@@ -428,17 +485,13 @@ class MeshtasticServiceImpl @Inject constructor(
                 put("timestamp", System.currentTimeMillis())
             }
             sendPayload(json.toString().toByteArray(Charsets.UTF_8), APP_PORTNUM)
-
-            val statusText = "IMT STATUS: ${person.name} -> ${status.name}"
-            sendPayload(statusText.toByteArray(Charsets.UTF_8), TEXT_MESSAGE_PORTNUM, 0)
-            Log.d(TAG, "Sent status text message on channel 0: $statusText")
         } catch (e: Exception) {
             Log.e(TAG, "Error sending status update", e)
         }
     }
 
     override fun sendSetupChange(changeType: String, details: Map<String, Any?>) {
-        if (_connectionState.value != ConnectionState.CONNECTED) {
+        if (!canTransmit()) {
             Log.w(TAG, "Not connected - cannot send setup change")
             return
         }
@@ -455,12 +508,40 @@ class MeshtasticServiceImpl @Inject constructor(
             }
             sendPayload(json.toString().toByteArray(Charsets.UTF_8), APP_PORTNUM)
             Log.d(TAG, "Sent setup change: $changeType")
-
-            val setupText = "IMT SETUP: $changeType ${detailsJson.toString()}"
-            sendPayload(setupText.toByteArray(Charsets.UTF_8), TEXT_MESSAGE_PORTNUM, 0)
-            Log.d(TAG, "Sent setup text message on channel 0: $setupText")
         } catch (e: Exception) {
             Log.e(TAG, "Error sending setup change", e)
+        }
+    }
+
+    override fun sendConversationMessage(text: String, channelIndex: Int) {
+        if (!canTransmit()) {
+            Log.w(TAG, "Not connected - cannot send conversation message")
+            return
+        }
+        if (text.isBlank()) {
+            return
+        }
+
+        try {
+            val trimmed = text.trim()
+            Log.d(
+                TAG,
+                "TX conversation text bytes=${trimmed.toByteArray(Charsets.UTF_8).size} channelIndex=$channelIndex channelName=${_channelDisplayNames.value[channelIndex] ?: "<unknown>"} availableChannels=${_availableChannels.value}"
+            )
+            sendPayload(trimmed.toByteArray(Charsets.UTF_8), TEXT_MESSAGE_PORTNUM, channelIndex)
+            observeChannel(channelIndex, null)
+            _conversationMessages.tryEmit(
+                ConversationMessage(
+                    id = "tx-${System.currentTimeMillis()}-${Random.nextInt(1, Int.MAX_VALUE)}",
+                    text = trimmed,
+                    channelIndex = channelIndex,
+                    senderId = org.meshtastic.core.model.DataPacket.ID_LOCAL,
+                    direction = ConversationDirection.SENT,
+                    timestamp = System.currentTimeMillis()
+                )
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Error sending conversation message", e)
         }
     }
 
@@ -499,15 +580,20 @@ class MeshtasticServiceImpl @Inject constructor(
             }
         }
 
-        sendOpaqueBroadcast(bytes, effectivePort)
+        sendOpaqueBroadcast(bytes, effectivePort, channelIndex)
         Log.d(TAG, "TX via broadcast bytes=${bytes.size} port=$effectivePort channel=$channelIndex")
     }
 
-    private fun sendOpaqueBroadcast(bytes: ByteArray, portNum: Int) {
+    private fun sendOpaqueBroadcast(bytes: ByteArray, portNum: Int, channelIndex: Int) {
+        val channelName = _channelDisplayNames.value[channelIndex]
         val intent = Intent("com.geeksville.mesh.SEND_OPAQUE").apply {
             setPackage(MESHTASTIC_PACKAGE)
             putExtra(EXTRA_PAYLOAD, bytes)
-            putExtra("com.geeksville.mesh.Channel", IMT_CHANNEL)
+            putExtra("channel", channelIndex)
+            putExtra("Channel", channelIndex)
+            putExtra("channelIndex", channelIndex)
+            putExtra("com.geeksville.mesh.ChannelIndex", channelIndex)
+            putExtra("com.geeksville.mesh.Channel", channelName ?: channelIndex.toString())
             putExtra(EXTRA_PORTNUM, portNum)
         }
         context.sendBroadcast(intent)
@@ -572,15 +658,191 @@ class MeshtasticServiceImpl @Inject constructor(
     private fun extractPortNum(intent: Intent): Int {
         val fromExtra = intent.getIntExtra(EXTRA_PORTNUM, intent.getIntExtra("portnum", -1))
         if (fromExtra != -1) return fromExtra
-        // Meshtastic encodes port in the action string e.g. "com.geeksville.mesh.RECEIVED.256"
-        return intent.action?.substringAfterLast('.')?.toIntOrNull() ?: -1
+        // Meshtastic encodes port in the action string as either the numeric portnum
+        // (e.g. "com.geeksville.mesh.RECEIVED.256") or the named portnum enum value
+        // (e.g. "com.geeksville.mesh.RECEIVED.ADMIN_APP").  Also check sourceAction
+        // set by MeshtasticOpaqueReceiver for the original broadcast action.
+        val sourceAction = intent.getStringExtra("sourceAction") ?: intent.action
+        val suffix = sourceAction?.substringAfterLast('.') ?: ""
+        return suffix.toIntOrNull() ?: namedPortNum(suffix) ?: -1
     }
 
-    private fun buildPacketForType(typeName: String, bytes: ByteArray, portNum: Int, packetId: Int, channelIndex: Int): Any? {
+    private fun namedPortNum(name: String): Int? = when (name) {
+        "TEXT_MESSAGE_APP" -> TEXT_MESSAGE_PORTNUM
+        "ROUTING_APP" -> 5
+        "NODEINFO_APP" -> 4
+        "POSITION_APP" -> 3
+        else -> null
+    }
+
+    private fun extractChannelIndex(intent: Intent): Int {
+        val extras = safelyReadExtras(intent)
+        val directKeys = listOf(
+            EXTRA_CHANNEL_INDEX,
+            "channel",
+            "Channel",
+            "channelIndex",
+            "com.geeksville.mesh.Channel",
+            "com.geeksville.mesh.channel",
+            EXTRA_PAYLOAD,
+            "packet",
+            "dataPacket",
+            "com.geeksville.mesh.Packet"
+        )
+        val fromDirectKeys = directKeys.firstNotNullOfOrNull { key -> extras?.get(key)?.let(::extractChannelFromValue) }
+        if (fromDirectKeys != null) return fromDirectKeys
+        val fromAnyExtraValue = extras?.keySet()?.firstNotNullOfOrNull { key ->
+            extractChannelFromValue(extras.get(key))
+        }
+        return fromAnyExtraValue ?: 0
+    }
+
+    private fun extractChannelName(intent: Intent): String? {
+        val extras = safelyReadExtras(intent)
+        val keyCandidates = listOf(
+            EXTRA_CHANNEL_NAME,
+            "channelName",
+            "ChannelName",
+            "com.geeksville.mesh.ChannelName",
+            "com.geeksville.mesh.Channel"
+        )
+        for (key in keyCandidates) {
+            val raw = extras?.get(key)
+            val value = (raw as? String)?.trim().orEmpty()
+            if (value.isNotBlank() && value.toIntOrNull() == null) {
+                return value
+            }
+        }
+        return null
+    }
+
+    private fun extractChannelFromValue(raw: Any?): Int? {
+        return when (raw) {
+            is Int -> raw
+            is Long -> raw.toInt()
+            is String -> raw.toIntOrNull()
+            is org.meshtastic.core.model.DataPacket -> raw.channel
+            is com.geeksville.mesh.DataPacket -> raw.channel
+            else -> {
+                if (raw == null) return null
+                try {
+                    val method = raw.javaClass.methods.firstOrNull {
+                        it.name.equals("getChannel", ignoreCase = true) && it.parameterCount == 0
+                    }
+                    val methodValue = method?.invoke(raw)
+                    when (methodValue) {
+                        is Int -> methodValue
+                        is Long -> methodValue.toInt()
+                        is String -> methodValue.toIntOrNull()
+                        else -> {
+                            val field = raw.javaClass.fields.firstOrNull {
+                                it.name.equals("channel", ignoreCase = true)
+                            }
+                            when (val fieldValue = field?.get(raw)) {
+                                is Int -> fieldValue
+                                is Long -> fieldValue.toInt()
+                                is String -> fieldValue.toIntOrNull()
+                                else -> null
+                            }
+                        }
+                    }
+                } catch (_: Exception) {
+                    null
+                }
+            }
+        }
+    }
+
+    private fun canTransmit(): Boolean {
+        return meshServiceProxy != null || meshServiceBinder != null || serviceBound
+    }
+
+    private fun isDuplicateConversationRx(senderId: String?, channelIndex: Int, text: String): Boolean {
+        val now = System.currentTimeMillis()
+        val windowMs = 2500L
+        val expiry = now - windowMs
+        val it = recentConversationSignatures.entries.iterator()
+        while (it.hasNext()) {
+            if (it.next().value < expiry) it.remove()
+        }
+
+        val signature = "${senderId ?: "<unknown>"}|$channelIndex|$text"
+        val previous = recentConversationSignatures[signature]
+        if (previous != null && now - previous <= windowMs) {
+            return true
+        }
+        recentConversationSignatures[signature] = now
+        if (recentConversationSignatures.size > 256) {
+            val firstKey = recentConversationSignatures.keys.firstOrNull()
+            if (firstKey != null) recentConversationSignatures.remove(firstKey)
+        }
+        return false
+    }
+
+    private fun observeChannel(channelIndex: Int, channelName: String?) {
+        if (channelIndex < 0) return
+        val current = _availableChannels.value
+        if (channelIndex !in current) {
+            _availableChannels.value = (current + channelIndex).distinct().sorted()
+            Log.d(TAG, "Observed new channel index=$channelIndex channels=${_availableChannels.value}")
+        }
+
+        val cleanName = channelName?.trim().orEmpty()
+        if (cleanName.isNotBlank()) {
+            val names = _channelDisplayNames.value
+            if (names[channelIndex] != cleanName) {
+                _channelDisplayNames.value = names + (channelIndex to cleanName)
+                Log.d(TAG, "Observed channel name index=$channelIndex name=$cleanName names=${_channelDisplayNames.value}")
+            }
+        }
+    }
+
+    private fun ingestChannelMetadata(intent: Intent) {
+        val directChannelIndex = extractChannelIndex(intent)
+        val directChannelName = extractChannelName(intent)
+        observeChannel(directChannelIndex, directChannelName)
+    }
+
+    private fun parseMeshConnected(intent: Intent): Boolean? {
+        val extras = safelyReadExtras(intent)
+        val keys = listOf(EXTRA_CONNECTED, "connected", "isConnected", "state")
+        for (key in keys) {
+            val raw = extras?.get(key) ?: continue
+            when (raw) {
+                is Boolean -> return raw
+                is Int -> return raw != 0
+                is Long -> return raw != 0L
+                is String -> {
+                    when (raw.trim().lowercase()) {
+                        "true", "1", "connected" -> return true
+                        "false", "0", "disconnected" -> return false
+                    }
+                }
+            }
+        }
+        return null
+    }
+
+    private fun refreshConnectionState() {
+        _connectionState.value = when {
+            !serviceBound -> ConnectionState.DISCONNECTED
+            meshLinked -> ConnectionState.CONNECTED
+            else -> ConnectionState.CONNECTING
+        }
+    }
+
+    private fun buildPacketForType(
+        typeName: String,
+        bytes: ByteArray,
+        portNum: Int,
+        packetId: Int,
+        channelIndex: Int,
+        to: String? = null,
+    ): Any? {
         return when (typeName) {
             "com.geeksville.mesh.DataPacket" -> {
                 com.geeksville.mesh.DataPacket(
-                    to = com.geeksville.mesh.DataPacket.ID_BROADCAST,
+                    to = to ?: com.geeksville.mesh.DataPacket.ID_BROADCAST,
                     bytes = bytes,
                     dataType = portNum,
                     from = com.geeksville.mesh.DataPacket.ID_LOCAL,
@@ -604,7 +866,7 @@ class MeshtasticServiceImpl @Inject constructor(
             }
             "org.meshtastic.core.model.DataPacket" -> {
                 org.meshtastic.core.model.DataPacket(
-                    to = org.meshtastic.core.model.DataPacket.ID_BROADCAST,
+                    to = to ?: org.meshtastic.core.model.DataPacket.ID_BROADCAST,
                     bytes = bytes,
                     dataType = portNum,
                     from = org.meshtastic.core.model.DataPacket.ID_LOCAL,
