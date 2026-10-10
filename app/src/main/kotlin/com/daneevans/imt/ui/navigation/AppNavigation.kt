@@ -95,6 +95,7 @@ fun AppNavigation(meshtasticCommunicator: MeshtasticCommunicator) {
                 composable(Screen.NoticeBoard.route) { NoticeBoardScreen() }
                 composable(Screen.StatusBoard.route) { StatusBoardScreen() }
                 composable(Screen.Conversations.route) { ConversationsScreen() }
+                composable(Screen.Radio.route) { RadioScreen() }
             }
         }
 
