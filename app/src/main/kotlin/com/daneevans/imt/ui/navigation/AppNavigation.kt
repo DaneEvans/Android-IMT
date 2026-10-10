@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.People
@@ -31,12 +32,14 @@ import androidx.navigation.compose.rememberNavController
 import goneepic.imt.meshtastic.MeshtasticCommunicator
 import goneepic.imt.ui.conversations.ConversationsScreen
 import goneepic.imt.ui.noticeboard.NoticeBoardScreen
+import goneepic.imt.ui.radio.RadioScreen
 import goneepic.imt.ui.statusboard.StatusBoardScreen
 
 sealed class Screen(val route: String, val label: String) {
     object NoticeBoard : Screen("notice_board", "Notice Board")
     object StatusBoard : Screen("status_board", "Status Board")
     object Conversations : Screen("conversations", "Conversations")
+    object Radio : Screen("radio", "Radio")
 }
 
 @Composable
@@ -46,7 +49,7 @@ fun AppNavigation(meshtasticCommunicator: MeshtasticCommunicator) {
     val currentDestination = navBackStackEntry?.destination
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val screens = listOf(Screen.NoticeBoard, Screen.StatusBoard, Screen.Conversations)
+    val screens = listOf(Screen.NoticeBoard, Screen.StatusBoard, Screen.Conversations, Screen.Radio)
 
     LaunchedEffect(meshtasticCommunicator) {
         meshtasticCommunicator.receivedPacketEvents.collect { message ->
@@ -65,6 +68,7 @@ fun AppNavigation(meshtasticCommunicator: MeshtasticCommunicator) {
                                     is Screen.NoticeBoard -> Icon(Icons.Filled.Notifications, contentDescription = screen.label)
                                     is Screen.StatusBoard -> Icon(Icons.Filled.People, contentDescription = screen.label)
                                     is Screen.Conversations -> Icon(Icons.Filled.Chat, contentDescription = screen.label)
+                                    is Screen.Radio -> Icon(Icons.Filled.Bluetooth, contentDescription = screen.label)
                                 }
                             },
                             label = { Text(screen.label) },
