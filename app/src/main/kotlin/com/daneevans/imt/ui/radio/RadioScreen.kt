@@ -10,10 +10,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +40,8 @@ fun RadioScreen(viewModel: RadioViewModel = hiltViewModel()) {
     val status by viewModel.status.collectAsState()
     val connection by viewModel.connectionState.collectAsState()
     val selected by viewModel.selectedAddress.collectAsState()
+    val liveDevices = devices.filter { !it.bonded }
+    val pairedDevices = devices.filter { it.bonded }
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         viewModel.onPermissionsChanged()
@@ -53,19 +54,56 @@ fun RadioScreen(viewModel: RadioViewModel = hiltViewModel()) {
         selected?.takeIf { it.firstOrNull() == InterfaceId.BLUETOOTH.id }?.let { Text("Selected: ${it.drop(1)}") }
         status?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
-        Button(onClick = { permissionLauncher.launch(requiredPermissions()) }, enabled = !scanning) {
-            Text(if (scanning) "Scanning…" else "Scan for radios")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { permissionLauncher.launch(requiredPermissions()) }, enabled = !scanning) {
+                Text(if (scanning) "Scanning…" else "Scan for radios")
+            }
+            Button(onClick = { viewModel.disconnect() }) {
+                Text("Disconnect")
+            }
         }
 
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(devices, key = { it.address }) { device ->
-                Card(modifier = Modifier.fillMaxWidth().clickable { viewModel.connect(device) }) {
-                    Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column {
-                            Text(device.name, style = MaterialTheme.typography.titleMedium)
-                            Text(device.address, style = MaterialTheme.typography.bodySmall)
-                        }
-                        Text(if (device.bonded) "Paired" else "Not paired")
+        if (liveDevices.isEmpty() && pairedDevices.isEmpty()) {
+            Text("No radios found yet.", style = MaterialTheme.typography.bodyMedium)
+        } else {
+            if (liveDevices.isNotEmpty()) {
+                Text("Live scan", style = MaterialTheme.typography.titleMedium)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    liveDevices.forEach { device ->
+                        AssistChip(
+                            onClick = { viewModel.connect(device) },
+                            label = {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(device.name)
+                                    Text(device.address, style = MaterialTheme.typography.labelSmall)
+                                }
+                            },
+                            leadingIcon = { Text("◎") },
+                        )
+                    }
+                }
+            }
+
+            if (pairedDevices.isNotEmpty()) {
+                Text("Paired", style = MaterialTheme.typography.titleMedium)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    pairedDevices.forEach { device ->
+                        AssistChip(
+                            onClick = { viewModel.connect(device) },
+                            label = {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(device.name)
+                                    Text(device.address, style = MaterialTheme.typography.labelSmall)
+                                }
+                            },
+                            leadingIcon = { Text("✓") },
+                        )
                     }
                 }
             }
