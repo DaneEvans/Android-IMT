@@ -22,10 +22,24 @@ dependencyResolutionManagement {
 rootProject.name = "Android-IMT"
 include(":app")
 
+val meshtasticCoreModules = listOf(
+    "ble",
+    "common",
+    "data",
+    "database",
+    "datastore",
+    "di",
+    "domain",
+    "model",
+    "network",
+    "prefs",
+    "repository",
+    "service",
+    "takserver"
+)
+
 includeBuild("../Meshtastic-Android") {
     dependencySubstitution {
-        substitute(module("org.meshtastic.core:service")).using(project(":core:service"))
-        substitute(module("org.meshtastic.core:model")).using(project(":core:model"))
-        substitute(module("org.meshtastic.core:repository")).using(project(":core:repository"))
+        meshtasticCoreModules.forEach { substitute(module("org.meshtastic.core:$it")).using(project(":core:$it")) }
     }
 }

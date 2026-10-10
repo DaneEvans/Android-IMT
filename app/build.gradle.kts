@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("io.insert-koin.compiler.plugin")
     id("com.google.dagger.hilt.android")
     id("com.google.devtools.ksp")
 }
@@ -30,7 +31,7 @@ android {
     }
     buildFeatures {
         compose = true
-        aidl = true
+        buildConfig = true
     }
 }
 
@@ -55,9 +56,30 @@ dependencies {
     implementation("com.google.dagger:hilt-android:2.59.2")
     ksp("com.google.dagger:hilt-android-compiler:2.59.2")
     implementation("androidx.hilt:hilt-navigation-compose:1.1.0")
-    implementation("org.meshtastic.core:service")
+    implementation("org.meshtastic.core:ble")
+    implementation("org.meshtastic.core:common")
+    implementation("org.meshtastic.core:data")
+    implementation("org.meshtastic.core:database")
+    implementation("org.meshtastic.core:datastore")
+    implementation("org.meshtastic.core:di")
+    implementation("org.meshtastic.core:domain")
     implementation("org.meshtastic.core:model")
+    implementation("org.meshtastic.core:network")
+    implementation("org.meshtastic.core:prefs")
     implementation("org.meshtastic.core:repository")
+    implementation("org.meshtastic.core:service")
+    implementation("org.meshtastic.core:takserver")
+    implementation("org.meshtastic:protobufs:2.8.1")
+    implementation("io.insert-koin:koin-android:4.2.2")
+    implementation("io.insert-koin:koin-annotations:4.2.2")
+    implementation("io.insert-koin:koin-androidx-workmanager:4.2.2")
+    implementation("androidx.work:work-runtime-ktx:2.12.0")
+    implementation("androidx.lifecycle:lifecycle-process:2.11.0")
+    implementation("com.github.mik3y:usb-serial-for-android:3.11.0")
+    implementation("io.ktor:ktor-client-okhttp:3.6.0")
+    implementation("io.ktor:ktor-client-content-negotiation:3.6.0")
+    implementation("io.ktor:ktor-serialization-kotlinx-json:3.6.0")
+    implementation("io.ktor:ktor-client-logging:3.6.0")
     // Debug
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")

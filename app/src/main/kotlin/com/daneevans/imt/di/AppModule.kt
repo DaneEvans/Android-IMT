@@ -1,7 +1,7 @@
 package goneepic.imt.di
 
+import goneepic.imt.meshtastic.CoreMeshtasticCommunicator
 import goneepic.imt.meshtastic.MeshtasticCommunicator
-import goneepic.imt.meshtastic.MeshtasticServiceImpl
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -15,8 +15,6 @@ abstract class AppModule {
     @Binds
     @Singleton
     abstract fun bindMeshtasticCommunicator(
-        impl: MeshtasticServiceImpl
+        impl: CoreMeshtasticCommunicator
     ): MeshtasticCommunicator
 }
-
-
