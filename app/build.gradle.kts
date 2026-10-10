@@ -8,6 +8,7 @@ plugins {
 android {
     namespace = "goneepic.imt"
     compileSdk = 37
+    compileSdkMinor = 2
 
     defaultConfig {
         applicationId = "goneepic.imt"
@@ -54,6 +55,9 @@ dependencies {
     implementation("com.google.dagger:hilt-android:2.59.2")
     ksp("com.google.dagger:hilt-android-compiler:2.59.2")
     implementation("androidx.hilt:hilt-navigation-compose:1.1.0")
+    implementation("org.meshtastic.core:service")
+    implementation("org.meshtastic.core:model")
+    implementation("org.meshtastic.core:repository")
     // Debug
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
